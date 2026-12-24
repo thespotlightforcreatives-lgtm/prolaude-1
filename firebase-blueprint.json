@@ -1,0 +1,343 @@
+{
+  "entities": {
+    "UserProfileRoot": {
+      "title": "UserProfileRoot",
+      "description": "Minimal root document for an authenticated Hunter account, without PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Publicly scoped display label for the account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account root was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account root was last updated."
+        }
+      },
+      "required": ["ownerId", "displayName", "createdAt", "updatedAt"]
+    },
+    "PlayerStats": {
+      "title": "PlayerStats",
+      "description": "Private RPG hunter stats, profile, email PII, economy, and penalty state.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": { "type": "number" },
+        "playerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "playerEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "pattern": "^$|^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$"
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": [
+            "avatar_shadow_monarch",
+            "avatar_necromancer",
+            "avatar_mage",
+            "avatar_assassin",
+            "avatar_knight"
+          ],
+          "maxLength": 64
+        },
+        "level": { "type": "number" },
+        "title": { "type": "string", "maxLength": 64 },
+        "currentXp": { "type": "number" },
+        "maxXp": { "type": "number" },
+        "unallocatedStatPoints": { "type": "number" },
+        "strength": { "type": "number" },
+        "agility": { "type": "number" },
+        "intelligence": { "type": "number" },
+        "vitality": { "type": "number" },
+        "sense": { "type": "number" },
+        "focusTokens": { "type": "number" },
+        "maxFocusTokens": { "type": "number" },
+        "gold": { "type": "number" },
+        "streakFreezesCount": { "type": "number" },
+        "isPenaltyActive": { "type": "boolean" },
+        "penaltyReason": { "type": "string", "maxLength": 240 },
+        "penaltyEndTime": { "type": "number" },
+        "totalQuestsCompleted": { "type": "number" },
+        "dailyThresholdPercent": { "type": "number" },
+        "preferredWhiteNoise": { "type": "string", "maxLength": 120 },
+        "hasCompletedOnboarding": { "type": "boolean" },
+        "joinedTimestamp": { "type": "number" },
+        "lastActiveTimestamp": { "type": "number" },
+        "lastDailyDigestDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "lastMidnightCheckDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "playerName",
+        "playerEmail",
+        "avatarId",
+        "level",
+        "title",
+        "currentXp",
+        "maxXp",
+        "unallocatedStatPoints",
+        "strength",
+        "agility",
+        "intelligence",
+        "vitality",
+        "sense",
+        "focusTokens",
+        "maxFocusTokens",
+        "gold",
+        "streakFreezesCount",
+        "isPenaltyActive",
+        "penaltyReason",
+        "penaltyEndTime",
+        "totalQuestsCompleted",
+        "dailyThresholdPercent",
+        "preferredWhiteNoise",
+        "hasCompletedOnboarding",
+        "joinedTimestamp",
+        "lastActiveTimestamp",
+        "lastDailyDigestDate",
+        "lastMidnightCheckDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Quest": {
+      "title": "Quest",
+      "description": "A scheduled daily or repeating RPG habit quest owned by a Hunter.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 64 },
+        "rank": {
+          "type": "string",
+          "enum": ["E-Rank", "D-Rank", "C-Rank", "B-Rank", "A-Rank", "S-Rank"],
+          "maxLength": 16
+        },
+        "cue": { "type": "string", "maxLength": 240 },
+        "action": { "type": "string", "maxLength": 240 },
+        "fullGoal": { "type": "string", "maxLength": 240 },
+        "xpReward": { "type": "number" },
+        "goldReward": { "type": "number" },
+        "statType": {
+          "type": "string",
+          "enum": ["STR", "AGI", "INT", "VIT", "SEN"],
+          "maxLength": 8
+        },
+        "statGain": { "type": "number" },
+        "scheduledTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^(\\d{2}:\\d{2})?$"
+        },
+        "isCompleted": { "type": "boolean" },
+        "lastCompletedTimestamp": { "type": "number" },
+        "streakCount": { "type": "number" },
+        "missedCount": { "type": "number" },
+        "scheduledDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "repeatDays": { "type": "string", "maxLength": 64 },
+        "lastAwardedXp": { "type": "number" },
+        "lastAwardedGold": { "type": "number" },
+        "lastAwardedStatGain": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "category",
+        "rank",
+        "cue",
+        "action",
+        "fullGoal",
+        "xpReward",
+        "goldReward",
+        "statType",
+        "statGain",
+        "scheduledTime",
+        "isCompleted",
+        "lastCompletedTimestamp",
+        "streakCount",
+        "missedCount",
+        "scheduledDate",
+        "repeatDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "A built-in or custom real-world reward redeemable with Gold.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 64 },
+        "costGold": { "type": "number" },
+        "minLevelRequired": { "type": "number" },
+        "description": { "type": "string", "maxLength": 320 },
+        "isClaimed": { "type": "boolean" },
+        "claimedTimestamp": { "type": "number" },
+        "isUserCustom": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "category",
+        "costGold",
+        "minLevelRequired",
+        "description",
+        "isClaimed",
+        "claimedTimestamp",
+        "isUserCustom",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationLog": {
+      "title": "NotificationLog",
+      "description": "History of automated and simulated push/email system triggers.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 600 },
+        "channel": { "type": "string", "enum": ["Push", "Email"], "maxLength": 16 },
+        "framingType": { "type": "string", "maxLength": 64 },
+        "timestamp": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "message",
+        "channel",
+        "framingType",
+        "timestamp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachMessage": {
+      "title": "CoachMessage",
+      "description": "AI Coach conversation message persisted per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sender": { "type": "string", "enum": ["System", "User"], "maxLength": 16 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "timestamp": { "type": "number" },
+        "isError": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "sender", "content", "timestamp", "createdAt", "updatedAt"]
+    },
+    "DungeonActivity": {
+      "title": "DungeonActivity",
+      "description": "Focus dungeon checklist item owned by a Hunter.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "isCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "title", "isCompleted", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfileRoot" },
+      "description": "Root ownership document per authenticated Hunter account (no PII)."
+    },
+    "/users/{userId}/private/{statsDocId}": {
+      "schema": { "$ref": "#/entities/PlayerStats" },
+      "description": "Private RPG profile stats and email PII (doc ID 'stats')."
+    },
+    "/users/{userId}/quests/{questId}": {
+      "schema": { "$ref": "#/entities/Quest" },
+      "description": "User's scheduled quests and completion records."
+    },
+    "/users/{userId}/rewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/Reward" },
+      "description": "User's built-in and custom reward shop items."
+    },
+    "/users/{userId}/notificationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/NotificationLog" },
+      "description": "User's notification log history."
+    },
+    "/users/{userId}/coachMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/CoachMessage" },
+      "description": "User's AI coach chat transcript."
+    },
+    "/users/{userId}/dungeonActivities/{activityId}": {
+      "schema": { "$ref": "#/entities/DungeonActivity" },
+      "description": "User's focus dungeon session checklist items."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "levelUP",
+  "description": "Behavioral-science habit & quest RPG companion for Android levelUP: daily quests, 11:59 PM discipline countdown, calendar reminders, focus dungeon timer with ambient audio, stat progression, real-world rewards, and AI System Coach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

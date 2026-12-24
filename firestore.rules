@@ -1,0 +1,432 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Phase 3: Global Hardened Helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidDateString(val) {
+      return val is string && val.size() <= 10 && val.matches('^(\\d{4}-\\d{2}-\\d{2})?$');
+    }
+    function isValidTimeString(val) {
+      return val is string && val.size() <= 5 && val.matches('^(\\d{2}:\\d{2})?$');
+    }
+    function isValidEmailString(val) {
+      return val is string && val.size() <= 160 && val.matches('^$|^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$');
+    }
+    function isBoundedNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+    function hasParentUser(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // ---- Phase 2 & 4: Validation Blueprints ----
+    function isValidUserRoot(data, userId) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerStats(data, userId) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedNumber(data.id, 1, 1000)
+        && data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 80
+        && isValidEmailString(data.playerEmail)
+        && data.avatarId is string && data.avatarId.size() <= 64
+        && data.avatarId in ['avatar_shadow_monarch', 'avatar_necromancer', 'avatar_mage', 'avatar_assassin', 'avatar_knight']
+        && isBoundedNumber(data.level, 1, 999)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 64
+        && isBoundedNumber(data.currentXp, 0, 100000000)
+        && isBoundedNumber(data.maxXp, 1, 100000000)
+        && isBoundedNumber(data.unallocatedStatPoints, 0, 100000)
+        && isBoundedNumber(data.strength, 0, 100000)
+        && isBoundedNumber(data.agility, 0, 100000)
+        && isBoundedNumber(data.intelligence, 0, 100000)
+        && isBoundedNumber(data.vitality, 0, 100000)
+        && isBoundedNumber(data.sense, 0, 100000)
+        && isBoundedNumber(data.focusTokens, 0, 20)
+        && isBoundedNumber(data.maxFocusTokens, 1, 20)
+        && isBoundedNumber(data.gold, 0, 100000000)
+        && isBoundedNumber(data.streakFreezesCount, 0, 1000)
+        && data.isPenaltyActive is bool
+        && data.penaltyReason is string && data.penaltyReason.size() <= 240
+        && isBoundedNumber(data.penaltyEndTime, 0, 9999999999999)
+        && isBoundedNumber(data.totalQuestsCompleted, 0, 10000000)
+        && isBoundedNumber(data.dailyThresholdPercent, 1, 100)
+        && data.preferredWhiteNoise is string && data.preferredWhiteNoise.size() <= 120
+        && data.hasCompletedOnboarding is bool
+        && isBoundedNumber(data.joinedTimestamp, 0, 9999999999999)
+        && isBoundedNumber(data.lastActiveTimestamp, 0, 9999999999999)
+        && isValidDateString(data.lastDailyDigestDate)
+        && isValidDateString(data.lastMidnightCheckDate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuest(data, userId) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedNumber(data.id, 1, 999999999999999)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category.size() <= 64
+        && data.rank is string && data.rank.size() <= 16
+        && data.rank in ['E-Rank', 'D-Rank', 'C-Rank', 'B-Rank', 'A-Rank', 'S-Rank']
+        && data.cue is string && data.cue.size() <= 240
+        && data.action is string && data.action.size() <= 240
+        && data.fullGoal is string && data.fullGoal.size() <= 240
+        && isBoundedNumber(data.xpReward, 0, 10000)
+        && isBoundedNumber(data.goldReward, 0, 10000)
+        && data.statType is string && data.statType.size() <= 8
+        && data.statType in ['STR', 'AGI', 'INT', 'VIT', 'SEN']
+        && isBoundedNumber(data.statGain, 0, 100)
+        && isValidTimeString(data.scheduledTime)
+        && data.isCompleted is bool
+        && isBoundedNumber(data.lastCompletedTimestamp, 0, 9999999999999)
+        && isBoundedNumber(data.streakCount, 0, 100000)
+        && isBoundedNumber(data.missedCount, 0, 100000)
+        && isValidDateString(data.scheduledDate)
+        && data.repeatDays is string && data.repeatDays.size() <= 64
+        && (!('lastAwardedXp' in data) || isBoundedNumber(data.lastAwardedXp, 0, 10000))
+        && (!('lastAwardedGold' in data) || isBoundedNumber(data.lastAwardedGold, 0, 10000))
+        && (!('lastAwardedStatGain' in data) || isBoundedNumber(data.lastAwardedStatGain, 0, 100))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReward(data, userId) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedNumber(data.id, 1, 999999999999999)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() <= 64
+        && isBoundedNumber(data.costGold, 1, 1000000)
+        && isBoundedNumber(data.minLevelRequired, 1, 999)
+        && data.description is string && data.description.size() <= 320
+        && data.isClaimed is bool
+        && isBoundedNumber(data.claimedTimestamp, 0, 9999999999999)
+        && data.isUserCustom is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationLog(data, userId) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedNumber(data.id, 1, 999999999999999)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.message is string && data.message.size() <= 600
+        && data.channel is string && data.channel.size() <= 16
+        && data.channel in ['Push', 'Email']
+        && data.framingType is string && data.framingType.size() <= 64
+        && isBoundedNumber(data.timestamp, 0, 9999999999999)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoachMessage(data, userId) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && isValidId(data.id)
+        && data.sender is string && data.sender.size() <= 16
+        && data.sender in ['System', 'User']
+        && data.content is string && data.content.size() <= 4000
+        && isBoundedNumber(data.timestamp, 0, 9999999999999)
+        && (!('isError' in data) || data.isError is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDungeonActivity(data, userId) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedNumber(data.id, 1, 999999999999999)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.isCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserRoot(incoming(), userId)
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserRoot(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+
+      // Private PII & RPG stats document (only doc ID 'stats' permitted)
+      match /private/{statsDocId} {
+        allow get: if isValidId(userId) && isValidId(statsDocId) && statsDocId == 'stats' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isValidId(statsDocId)
+          && statsDocId == 'stats'
+          && isOwner(userId)
+          && isValidPlayerStats(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'id', 'playerName', 'playerEmail', 'avatarId', 'level', 'title',
+            'currentXp', 'maxXp', 'unallocatedStatPoints', 'strength', 'agility',
+            'intelligence', 'vitality', 'sense', 'focusTokens', 'maxFocusTokens', 'gold',
+            'streakFreezesCount', 'isPenaltyActive', 'penaltyReason', 'penaltyEndTime',
+            'totalQuestsCompleted', 'dailyThresholdPercent', 'preferredWhiteNoise',
+            'hasCompletedOnboarding', 'joinedTimestamp', 'lastActiveTimestamp',
+            'lastDailyDigestDate', 'lastMidnightCheckDate', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'id', 'playerName', 'playerEmail', 'avatarId', 'level', 'title',
+            'currentXp', 'maxXp', 'unallocatedStatPoints', 'strength', 'agility',
+            'intelligence', 'vitality', 'sense', 'focusTokens', 'maxFocusTokens', 'gold',
+            'streakFreezesCount', 'isPenaltyActive', 'penaltyReason', 'penaltyEndTime',
+            'totalQuestsCompleted', 'dailyThresholdPercent', 'preferredWhiteNoise',
+            'hasCompletedOnboarding', 'joinedTimestamp', 'lastActiveTimestamp',
+            'lastDailyDigestDate', 'lastMidnightCheckDate', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(statsDocId)
+          && statsDocId == 'stats'
+          && isOwner(userId)
+          && isValidPlayerStats(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().joinedTimestamp == existing().joinedTimestamp
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Profile & preferences update
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'playerName', 'playerEmail', 'avatarId', 'preferredWhiteNoise',
+              'hasCompletedOnboarding', 'dailyThresholdPercent', 'lastActiveTimestamp', 'updatedAt'
+            ])
+            ||
+            // Action: Progression, economy, penalty & daily checks update
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'level', 'title', 'currentXp', 'maxXp', 'unallocatedStatPoints',
+              'strength', 'agility', 'intelligence', 'vitality', 'sense',
+              'focusTokens', 'maxFocusTokens', 'gold', 'streakFreezesCount',
+              'isPenaltyActive', 'penaltyReason', 'penaltyEndTime',
+              'totalQuestsCompleted', 'lastActiveTimestamp',
+              'lastDailyDigestDate', 'lastMidnightCheckDate', 'updatedAt'
+            ])
+            ||
+            // Action: Full state save (e.g., onboarding completion with profile + progression flags)
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'playerName', 'playerEmail', 'avatarId', 'preferredWhiteNoise',
+              'hasCompletedOnboarding', 'level', 'title', 'currentXp', 'maxXp',
+              'unallocatedStatPoints', 'strength', 'agility', 'intelligence',
+              'vitality', 'sense', 'focusTokens', 'maxFocusTokens', 'gold',
+              'streakFreezesCount', 'isPenaltyActive', 'penaltyReason', 'penaltyEndTime',
+              'totalQuestsCompleted', 'dailyThresholdPercent', 'lastActiveTimestamp',
+              'lastDailyDigestDate', 'lastMidnightCheckDate', 'updatedAt'
+            ])
+          )
+          && hasParentUser(userId);
+        allow delete: if false;
+      }
+
+      match /quests/{questId} {
+        allow get: if isValidId(userId) && isValidId(questId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(questId)
+          && isOwner(userId)
+          && isValidQuest(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'id', 'title', 'category', 'rank', 'cue', 'action', 'fullGoal',
+            'xpReward', 'goldReward', 'statType', 'statGain', 'scheduledTime',
+            'isCompleted', 'lastCompletedTimestamp', 'streakCount', 'missedCount',
+            'scheduledDate', 'repeatDays', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'id', 'title', 'category', 'rank', 'cue', 'action', 'fullGoal',
+            'xpReward', 'goldReward', 'statType', 'statGain', 'scheduledTime',
+            'isCompleted', 'lastCompletedTimestamp', 'streakCount', 'missedCount',
+            'scheduledDate', 'repeatDays', 'lastAwardedXp', 'lastAwardedGold',
+            'lastAwardedStatGain', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(questId)
+          && isOwner(userId)
+          && isValidQuest(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit quest details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'rank', 'cue', 'action', 'fullGoal',
+              'xpReward', 'goldReward', 'statType', 'statGain',
+              'scheduledTime', 'scheduledDate', 'repeatDays', 'updatedAt'
+            ])
+            ||
+            // Action: Complete or reopen quest
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isCompleted', 'lastCompletedTimestamp', 'streakCount', 'missedCount',
+              'lastAwardedXp', 'lastAwardedGold', 'lastAwardedStatGain', 'updatedAt'
+            ])
+          )
+          && hasParentUser(userId);
+        allow delete: if isValidId(userId) && isValidId(questId) && isOwner(userId);
+      }
+
+      match /rewards/{rewardId} {
+        allow get: if isValidId(userId) && isValidId(rewardId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(rewardId)
+          && isOwner(userId)
+          && isValidReward(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'id', 'title', 'category', 'costGold', 'minLevelRequired',
+            'description', 'isClaimed', 'claimedTimestamp', 'isUserCustom',
+            'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'id', 'title', 'category', 'costGold', 'minLevelRequired',
+            'description', 'isClaimed', 'claimedTimestamp', 'isUserCustom',
+            'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(rewardId)
+          && isOwner(userId)
+          && isValidReward(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          // Terminal state lock: once a reward is claimed, it cannot be altered or unclaimed
+          && existing().isClaimed == false
+          && incoming().isClaimed == true
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'isClaimed', 'claimedTimestamp', 'updatedAt'
+          ])
+          && hasParentUser(userId);
+        allow delete: if isValidId(userId)
+          && isValidId(rewardId)
+          && isOwner(userId)
+          && existing().isUserCustom == true;
+      }
+
+      match /notificationLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidNotificationLog(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'id', 'title', 'message', 'channel', 'framingType',
+            'timestamp', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'id', 'title', 'message', 'channel', 'framingType',
+            'timestamp', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      match /coachMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(messageId)
+          && isOwner(userId)
+          && isValidCoachMessage(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'id', 'sender', 'content', 'timestamp', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'id', 'sender', 'content', 'timestamp', 'isError', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+
+      match /dungeonActivities/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(activityId)
+          && isOwner(userId)
+          && isValidDungeonActivity(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'id', 'title', 'isCompleted', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'id', 'title', 'isCompleted', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(activityId)
+          && isOwner(userId)
+          && isValidDungeonActivity(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'isCompleted', 'updatedAt'])
+          && hasParentUser(userId);
+        allow delete: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+      }
+    }
+  }
+}
